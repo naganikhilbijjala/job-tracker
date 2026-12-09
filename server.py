@@ -2124,7 +2124,9 @@ MCP_INSTRUCTIONS = ("ApplyStack holds the user's job applications, saved job des
                     "itself with get_tailored_resume_pdf.")
 
 
-@route("POST", r"/mcp", public=True)
+# /agent serves the same endpoint for networks whose HTTPS scanners mangle any path containing "mcp"
+# (seen with Avast Web Shield).
+@route("POST", r"/(?:mcp|agent)", public=True)
 def mcp_endpoint(req):
     auth = req.header("Authorization")
     token = auth[7:] if auth.startswith("Bearer ") else req.query.get("key", "")
@@ -2150,7 +2152,7 @@ def mcp_endpoint(req):
     return json_response(replies)
 
 
-@route("GET", r"/mcp", public=True)
+@route("GET", r"/(?:mcp|agent)", public=True)
 def mcp_get(req):
     # This server doesn't open server-to-client event streams.
     return response(b"", "text/plain", 405, [("Allow", "POST")])

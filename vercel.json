@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/((?!api/|mcp|files/|resume/|oauth2callback|login/).*)",
+      "source": "/((?!api/|mcp|agent|files/|resume/|oauth2callback|login/).*)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }
   ]

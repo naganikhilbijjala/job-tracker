@@ -576,6 +576,10 @@ class MultiUserTest(unittest.TestCase):
         self.assertEqual(tools_list(rows["mcp_token_hash"]), 401)  # the stored fingerprint isn't a token
         new = f.call("POST", "/api/mcp/rotate")["json"]["token"]
         self.assertEqual((tools_list(token), tools_list(new)), (401, 200))
+        # /agent is the same endpoint, for networks that mangle paths containing "mcp"
+        res = Client(bearer=new).call("POST", "/agent", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(res["status"], 200)
+        self.assertTrue(res["json"]["result"]["tools"])
 
     def test_plain_text_mcp_tokens_from_before_keep_working(self):
         db, _ = server.store()
