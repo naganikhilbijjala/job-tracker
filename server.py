@@ -1679,6 +1679,7 @@ def chat_clear(req, job_id):
 def save_generated(db, job_id, content, title="", source="app", model=""):
     job = find_job(db, job_id) if job_id else None
     content = ai.clean_resume(content, job["company"] if job else "")  # only the resume, no AI notes
+    content = ai.add_project_links(content, db.get_setting("profile"))
     if not content:
         raise ApiError(400, "The resume is empty")
     if not title:
@@ -1981,6 +1982,7 @@ def mcp_tools(db, origin):
             raise mcp.ToolError(f"No tailored resume with id {resume_id}")
         job_id = db.query("SELECT job_id FROM generated_resumes WHERE id = ?", (resume_id,))[0]["job_id"]
         content = ai.clean_resume(content, job_company(db, job_id))
+        content = ai.add_project_links(content, db.get_setting("profile"))
         if not content:
             raise mcp.ToolError("content is empty")
         db.execute("UPDATE generated_resumes SET content = ? WHERE id = ? AND user_id = ?",
