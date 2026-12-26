@@ -265,12 +265,12 @@ Two or three sentences about the candidate: what they do, years of experience, t
 **Degree, Major** | Mon YYYY – Mon YYYY
 
 ## Projects
-### Project Name | Tech, Tech
+### Project Name · [example.com](https://full-url) | Tech, Tech
 - What it does and the result
 
 Write like a person, not like marketing copy: plain, specific wording and real numbers. The summary describes the candidate; it never names the company or the job being applied to, and never states a goal ("seeking", "looking to", "eager to contribute to"): recruiters read both as AI-written. Avoid clichés such as "proven/strong track record", "results-driven", "passionate", "leverage", "spearheaded", "synergy", "cutting-edge", "seamless" and "user-focused solutions". Use ordinary hyphens (-), not special dash or hyphen characters, except the en dash in date ranges.
 
-Rules: the resume is sent to employers exactly as written, so it holds only the resume itself: never notes, explanations, or a summary of what you changed or emphasized (put those outside, after it). Use exactly these heading levels and the " | " separators; "Present" for current roles; most recent first; only include contact details and links that appear in the profile (write full URLs); skip sections the profile has nothing for; aim for one page, about 3–5 bullets for recent roles and fewer for older ones. The resume page scales the text (9–11 pt) and spacing to fill exactly one page, so when asked to make it fit, or told it is some number of lines over or under, change about that many lines and no more."""
+Rules: the resume is sent to employers exactly as written, so it holds only the resume itself: never notes, explanations, or a summary of what you changed or emphasized (put those outside, after it). Use exactly these heading levels and the " | " separators; "Present" for current roles; most recent first; only include contact details and links that appear in the profile (write full URLs); keep the link of every project the profile gives one for, and leave it out for projects without one; skip sections the profile has nothing for; aim for one page, about 3–5 bullets for recent roles and fewer for older ones. The resume page scales the text (9–11 pt) and spacing to fill exactly one page, so when asked to make it fit, or told it is some number of lines over or under, change about that many lines and no more."""
 
 
 # What a model sometimes writes into a resume about the resume: "Here's your tailored resume:",
@@ -317,6 +317,44 @@ def _plain(text):
     text = re.sub("[\u2010\u2011\u2012]", "-", str(text or ""))
     text = re.sub("[\u00a0\u2009\u202f]", " ", text)
     return re.sub(r"(?<=\d) +%", "%", text)
+
+
+_LINK = re.compile(r"\[([^\]]*)\]\((https?://[^\s)]+)\)|(https?://[^\s<>)\]]+)")
+
+
+def _projects(lines):
+    """Each '### ' entry under a Projects heading, as (line index, name, [its lines])."""
+    found, inside = [], False
+    for i, line in enumerate(lines):
+        if re.match(r"^\s*#{1,2}\s", line):
+            inside = bool(re.match(r"^\s*##\s.*\bprojects?\b", line, re.I))
+        elif inside and (m := re.match(r"^\s*###\s+(.+)", line)):
+            title = _LINK.sub(lambda k: k.group(1) or "", m.group(1))
+            name = re.split(r"\s+[|·•–—-]\s+", title)[0]
+            found.append((i, re.sub(r"[\W_]+", "", name).lower(), [line]))
+        elif inside and found:
+            found[-1][2].append(line)
+    return found
+
+
+def add_project_links(resume, profile):
+    """Put back project links the model left out. Only links from the profile's entry for the same project
+    are used, shown as the address so they also work on paper. Projects that already have a link stay as is."""
+    links = {}
+    for _, name, body in _projects(str(profile or "").splitlines()):
+        if name and (m := _LINK.search("\n".join(body))):
+            links[name] = ((m.group(1) or "").strip(" ↗"), m.group(2) or m.group(3).rstrip(".,;"))
+    lines = str(resume or "").split("\n")
+    for i, name, body in _projects(lines):
+        if name not in links or _LINK.search("\n".join(body)):
+            continue
+        label, url = links[name]
+        address = re.sub(r"^https?://(?:www\.)?", "", url).rstrip("/")
+        title, sep, rest = lines[i].partition(" | ")
+        # "FinScope · Live app": the link's text survived but not the link, so replace it.
+        parts = [p for p in re.split(r"\s+·\s+", title.rstrip()) if not label or p.strip(" ↗").lower() != label.lower()]
+        lines[i] = " · ".join([*parts, f"[{address}]({url})"]) + sep + rest
+    return "\n".join(lines)
 
 
 def clean_resume(text, company=""):
